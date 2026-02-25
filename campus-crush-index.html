@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Campus Crush 💘</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #050505; font-family: 'Nunito', sans-serif; }
+    #root { height: 100%; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #111; }
+    ::-webkit-scrollbar-thumb { background: #e5173f44; border-radius: 99px; }
+    button:active { opacity: 0.85; }
+    @keyframes pulse { 0%,100%{transform:scale(1);opacity:.4} 50%{transform:scale(1.05);opacity:.7} }
+    @keyframes float  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+    @keyframes notifIn { from{transform:translateY(-60px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes slideIn { from{transform:translateX(30px);opacity:0} to{transform:translateX(0);opacity:1} }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const T = {
+  bg:"#0d0d0d", surface:"#181818", card:"#1f1f1f", border:"#2a2a2a",
+  red:"#e5173f", redDark:"#9b0f2b", redGlow:"rgba(229,23,63,0.35)",
+  text:"#f0f0f0", muted:"#888",
+};
+
+const INTERESTS_LIST = ["Music","Coding","Anime","Art","Gaming","Sports","Photography","Reading","Travel","Dance","Cooking","Movies","Poetry","Fitness","Memes"];
+
+const QUIZ_QUESTIONS = [
+  { q:"Your ideal weekend is?",       opts:["Cozy room & Netflix","Exploring the city","House party vibes","Library + coffee"] },
+  { q:"Pick your campus aesthetic:",  opts:["Dark academia","Soft indie","Streetwear cool","Cottagecore"] },
+  { q:"How do you express feelings?", opts:["Long heartfelt texts","Actions speak louder","Memes & humor","Overthink & journal"] },
+  { q:"Perfect date idea?",           opts:["Rooftop stargazing","Cooking together","Live concert","Book cafe chat"] },
+  { q:"You're known for:",            opts:["Always overthinking","Making everyone laugh","Being the reliable one","Random bursts of energy"] },
+];
+
+const MOCK_PROFILES = [
+  { id:1, codename:"StarGazer_22", dept:"Computer Science", year:"3rd Year", interests:["Music","Coding","Anime"],     bio:"Late night debugger who believes in vibes over deadlines 🎵", compat:87, streak:5, revealed:false, unlocked:false, avatarHue:220 },
+  { id:2, codename:"VelvetNova",   dept:"Fine Arts",         year:"2nd Year", interests:["Art","Photography","Movies"], bio:"Canvas > conversations, but I'll make an exception for you 🎨", compat:79, streak:2, revealed:false, unlocked:false, avatarHue:270 },
+  { id:3, codename:"CaffeinePoet", dept:"Literature",        year:"4th Year", interests:["Poetry","Reading","Travel"],  bio:"Perpetually caffeinated. Will debate Kafka at 2am ☕", compat:92, streak:8, revealed:true, unlocked:true, avatarHue:190 },
+  { id:4, codename:"ByteRider",    dept:"Electrical Engg",   year:"1st Year", interests:["Gaming","Coding","Memes"],    bio:"404: personality not found. Just kidding... maybe 🕹️", compat:74, streak:0, revealed:false, unlocked:false, avatarHue:140 },
+  { id:5, codename:"LunarDrift",   dept:"Psychology",        year:"3rd Year", interests:["Dance","Fitness","Anime"],    bio:"Walking contradiction. Overthinker with a great playlist 🌙", compat:83, streak:3, revealed:false, unlocked:false, avatarHue:30 },
+];
+
+const MOCK_CHATS = {
+  1:[
+    {from:"them",text:"hey, i saw we matched on the anime interest 👀",time:"2:14 PM"},
+    {from:"me",  text:"yooo finally someone who gets it 😭 what are you watching rn?",time:"2:16 PM"},
+    {from:"them",text:"just finished Blue Lock, might start Frieren next",time:"2:17 PM"},
+    {from:"me",  text:"Frieren is a masterpiece no debate 🔥",time:"2:18 PM"},
+    {from:"them",text:"okay we're definitely compatible lmao",time:"2:19 PM"},
+  ],
+  3:[
+    {from:"them",text:"you quoted Kafka in your bio? marry me immediately",time:"11:02 AM"},
+    {from:"me",  text:"hahaha i see your literary taste is impeccable ☕",time:"11:05 AM"},
+    {from:"them",text:"I've got the full Metamorphosis memorized fight me",time:"11:06 AM"},
+    {from:"me",  text:"challenge accepted. coffee + kafka saturday?",time:"11:08 AM"},
+    {from:"them",text:"✨ revealed myself because i think you're really great",time:"11:10 AM"},
+  ],
+};
+
+const CONFESSIONS = [
+  {id:1,text:"I always look for you in the library but never say hi 😭",dept:"CSE",time:"2h ago",hearts:24},
+  {id:2,text:"Your laugh in the canteen literally made my whole week 💀❤️",dept:"Arts",time:"5h ago",hearts:41},
+  {id:3,text:"We sat next to each other in that seminar and I've been thinking about it since",dept:"MBA",time:"1d ago",hearts:18},
+  {id:4,text:"I wrote three songs about someone who doesn't know I exist on campus",dept:"Music",time:"3h ago",hearts:67},
+];
+
+/* ── Shared Components ── */
+function Avatar({hue,size=52,blur=true,unlocked=false}) {
+  const blurPx = blur && !unlocked ? 8 : 0;
+  return (
+    <div style={{width:size,height:size,borderRadius:"50%",background:`linear-gradient(135deg,hsl(${hue},70%,25%),hsl(${hue+40},80%,40%))`,filter:`blur(${blurPx}px)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.38,flexShrink:0,border:`2px solid hsl(${hue},60%,40%)`,boxShadow:unlocked?`0 0 16px hsl(${hue},70%,40%)`:"none"}}>
+      {unlocked?"😊":blur?"🫥":"👤"}
+    </div>
+  );
+}
+
+function CompatBar({value,size="sm"}) {
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:8}}>
+      <div style={{flex:1,height:size==="sm"?4:8,background:T.border,borderRadius:99,overflow:"hidden"}}>
+        <div style={{width:`${value}%`,height:"100%",background:`linear-gradient(90deg,${T.redDark},${T.red})`,borderRadius:99}}/>
+      </div>
+      <span style={{fontSize:size==="sm"?11:13,color:T.red,fontFamily:"Space Mono",fontWeight:700}}>{value}%</span>
+    </div>
+  );
+}
+
+function StreakBadge({n}) {
+  if(!n) return null;
+  return <span style={{background:"linear-gradient(135deg,#ff6b00,#e5173f)",color:"#fff",fontSize:10,fontWeight:800,padding:"2px 7px",borderRadius:99,fontFamily:"Nunito"}}>🔥 {n}</span>;
+}
+
+function Pill({label,active,onClick}) {
+  return (
+    <button onClick={onClick} style={{padding:"6px 14px",borderRadius:99,border:`1.5px solid ${active?T.red:T.border}`,background:active?T.redDark+"66":"transparent",color:active?T.red:T.muted,fontSize:12,fontFamily:"Nunito",fontWeight:700,cursor:"pointer",transition:"all 0.2s"}}>
+      {label}
+    </button>
+  );
+}
+
+/* ── Screens ── */
+function SplashScreen({onDone}) {
+  const [show,setShow] = useState(false);
+  useEffect(()=>{setTimeout(()=>setShow(true),100);setTimeout(onDone,2800);},[]);
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100%",background:T.bg,position:"relative",overflow:"hidden"}}>
+      {[0,1,2].map(i=>(
+        <div key={i} style={{position:"absolute",width:200+i*120,height:200+i*120,borderRadius:"50%",border:`1px solid ${T.red}22`,opacity:show?0.6:0,transition:`opacity 1.5s ${i*0.3}s`,animation:`pulse 3s ${i*0.4}s infinite`}}/>
+      ))}
+      <div style={{width:130,height:130,borderRadius:"50%",background:"#000",border:`3px solid ${T.red}`,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:28,opacity:show?1:0,transition:"opacity 0.8s, transform 0.8s",transform:show?"scale(1)":"scale(0.5)",boxShadow:`0 0 40px ${T.redGlow}`,animation:show?"float 3s 1s infinite":"none"}}>
+        <span style={{fontSize:54}}>💘</span>
+      </div>
+      <h1 style={{fontFamily:"Bangers",fontSize:52,letterSpacing:3,color:T.red,margin:0,opacity:show?1:0,transition:"opacity 0.8s 0.3s",textShadow:`0 0 30px ${T.redGlow}`}}>CAMPUS</h1>
+      <h1 style={{fontFamily:"Bangers",fontSize:52,letterSpacing:3,color:"#fff",margin:0,marginTop:-8,opacity:show?1:0,transition:"opacity 0.8s 0.5s"}}>CRUSH</h1>
+      <p style={{fontFamily:"Nunito",fontSize:13,color:T.muted,marginTop:16,opacity:show?1:0,transition:"opacity 0.8s 0.8s",letterSpacing:1}}>connect first · reveal later</p>
+    </div>
+  );
+}
+
+function AuthScreen({onLogin}) {
+  const [mode,setMode]=useState("login");
+  const [email,setEmail]=useState("");
+  const [pass,setPass]=useState("");
+  const [name,setName]=useState("");
+  const [err,setErr]=useState("");
+  const [step,setStep]=useState(1);
+  const valid = email.endsWith(".edu.in")||email.endsWith(".ac.in")||email.endsWith(".edu");
+  const inp={width:"100%",padding:"14px 16px",background:T.card,border:`1.5px solid ${T.border}`,borderRadius:12,color:T.text,fontFamily:"Nunito",fontSize:14,outline:"none",boxSizing:"border-box"};
+
+  const submit=()=>{
+    if(!valid){setErr("Please use your campus email (.edu.in / .ac.in)");return;}
+    if(pass.length<6){setErr("Password must be at least 6 characters");return;}
+    if(mode==="signup"&&!name.trim()){setErr("Enter your display name");return;}
+    setErr("");setStep(2);
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,padding:"40px 24px 32px",justifyContent:"center",overflowY:"auto"}}>
+      <div style={{textAlign:"center",marginBottom:36}}>
+        <div style={{fontSize:48,marginBottom:8}}>💘</div>
+        <h1 style={{fontFamily:"Bangers",fontSize:44,color:T.red,margin:0,letterSpacing:2,textShadow:`0 0 20px ${T.redGlow}`}}>CAMPUS CRUSH</h1>
+        <p style={{fontFamily:"Nunito",fontSize:12,color:T.muted,marginTop:4}}>Your campus. Your vibe. Your story.</p>
+      </div>
+      <div style={{display:"flex",background:T.surface,borderRadius:12,padding:4,marginBottom:28}}>
+        {["login","signup"].map(m=>(
+          <button key={m} onClick={()=>{setMode(m);setErr("");setStep(1);}} style={{flex:1,padding:"10px",borderRadius:9,border:"none",background:mode===m?T.red:"transparent",color:mode===m?"#fff":T.muted,fontFamily:"Nunito",fontWeight:800,fontSize:13,cursor:"pointer",transition:"all 0.2s",textTransform:"capitalize"}}>{m==="login"?"Log In":"Sign Up"}</button>
+        ))}
+      </div>
+      {step===1?(
+        <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          {mode==="signup"&&<input style={inp} placeholder="Display name (this is visible)" value={name} onChange={e=>setName(e.target.value)}/>}
+          <input style={inp} placeholder="Campus email (.edu.in / .ac.in)" type="email" value={email} onChange={e=>setEmail(e.target.value)}/>
+          <input style={inp} placeholder="Password" type="password" value={pass} onChange={e=>setPass(e.target.value)}/>
+          {err&&<p style={{color:T.red,fontSize:12,fontFamily:"Nunito",margin:0}}>{err}</p>}
+          {!valid&&email&&<p style={{color:"#f0a500",fontSize:11,fontFamily:"Nunito",margin:0}}>⚠️ Must be a campus email</p>}
+          <button onClick={submit} style={{marginTop:8,padding:"15px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${T.redDark},${T.red})`,color:"#fff",fontFamily:"Bangers",fontSize:20,letterSpacing:1,cursor:"pointer",boxShadow:`0 4px 20px ${T.redGlow}`}}>
+            {mode==="login"?"ENTER CAMPUS":"JOIN CAMPUS"}
+          </button>
+        </div>
+      ):(
+        <div style={{display:"flex",flexDirection:"column",gap:16,alignItems:"center"}}>
+          <div style={{width:64,height:64,borderRadius:"50%",background:T.redDark+"44",border:`2px solid ${T.red}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28}}>📧</div>
+          <p style={{fontFamily:"Nunito",color:T.text,fontSize:14,textAlign:"center",margin:0}}>OTP sent to <span style={{color:T.red}}>{email}</span></p>
+          <div style={{display:"flex",gap:10}}>
+            {[0,1,2,3,4,5].map(i=>(
+              <div key={i} style={{width:40,height:48,background:T.card,border:`1.5px solid ${T.red}`,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"Space Mono",fontSize:20,color:T.red}}>{i<3?"•":""}</div>
+            ))}
+          </div>
+          <button onClick={()=>onLogin({name:name||"You",email})} style={{width:"100%",padding:"15px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${T.redDark},${T.red})`,color:"#fff",fontFamily:"Bangers",fontSize:20,letterSpacing:1,cursor:"pointer"}}>VERIFY & CONTINUE</button>
+          <button onClick={()=>setStep(1)} style={{background:"none",border:"none",color:T.muted,fontFamily:"Nunito",fontSize:12,cursor:"pointer"}}>← Back</button>
+        </div>
+      )}
+      <p style={{textAlign:"center",fontFamily:"Nunito",fontSize:11,color:T.muted,marginTop:28}}>🔒 Campus-verified users only • No outsiders</p>
+    </div>
+  );
+}
+
+function QuizScreen({onDone}) {
+  const [qi,setQi]=useState(0);
+  const [answers,setAnswers]=useState([]);
+  const [sel,setSel]=useState(null);
+  const [anim,setAnim]=useState(true);
+  const q=QUIZ_QUESTIONS[qi];
+  const prog=((qi+1)/QUIZ_QUESTIONS.length)*100;
+
+  const next=()=>{
+    if(sel===null)return;
+    const a=[...answers,sel];
+    setAnswers(a);
+    if(qi<QUIZ_QUESTIONS.length-1){
+      setAnim(false);
+      setTimeout(()=>{setQi(qi+1);setSel(null);setAnim(true);},300);
+    } else onDone(a);
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,padding:"40px 24px 32px"}}>
+      <div style={{marginBottom:32}}>
+        <p style={{fontFamily:"Nunito",color:T.muted,fontSize:12,margin:"0 0 6px",letterSpacing:1,textTransform:"uppercase"}}>Personality Check · {qi+1}/{QUIZ_QUESTIONS.length}</p>
+        <div style={{height:4,background:T.border,borderRadius:99,overflow:"hidden"}}>
+          <div style={{width:`${prog}%`,height:"100%",background:`linear-gradient(90deg,${T.redDark},${T.red})`,transition:"width 0.4s ease"}}/>
+        </div>
+      </div>
+      <div style={{flex:1,display:"flex",flexDirection:"column",justifyContent:"center",opacity:anim?1:0,transform:anim?"translateX(0)":"translateX(30px)",transition:"all 0.3s"}}>
+        <h2 style={{fontFamily:"Nunito",fontWeight:800,fontSize:22,color:T.text,marginBottom:32,lineHeight:1.3}}>{q.q}</h2>
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          {q.opts.map((opt,i)=>(
+            <button key={i} onClick={()=>setSel(i)} style={{padding:"16px 20px",borderRadius:14,border:`2px solid ${sel===i?T.red:T.border}`,background:sel===i?T.redDark+"44":T.surface,color:sel===i?T.red:T.text,fontFamily:"Nunito",fontWeight:700,fontSize:14,textAlign:"left",cursor:"pointer",transition:"all 0.2s",transform:sel===i?"scale(1.02)":"scale(1)",boxShadow:sel===i?`0 4px 20px ${T.redGlow}`:"none"}}>
+              {opt}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button onClick={next} disabled={sel===null} style={{padding:"16px",borderRadius:14,border:"none",background:sel!==null?`linear-gradient(135deg,${T.redDark},${T.red})`:"#333",color:sel!==null?"#fff":"#666",fontFamily:"Bangers",fontSize:20,letterSpacing:1,cursor:sel!==null?"pointer":"not-allowed",transition:"all 0.3s",boxShadow:sel!==null?`0 4px 20px ${T.redGlow}`:"none"}}>
+        {qi<QUIZ_QUESTIONS.length-1?"NEXT →":"FINISH QUIZ ✨"}
+      </button>
+    </div>
+  );
+}
+
+function ProfileSetupScreen({user,onDone}) {
+  const [dept,setDept]=useState("");
+  const [year,setYear]=useState("");
+  const [bio,setBio]=useState("");
+  const [picked,setPicked]=useState([]);
+  const toggle=(i)=>setPicked(p=>p.includes(i)?p.filter(x=>x!==i):p.length<5?[...p,i]:p);
+  const inp={width:"100%",padding:"13px 16px",background:T.card,border:`1.5px solid ${T.border}`,borderRadius:12,color:T.text,fontFamily:"Nunito",fontSize:14,outline:"none",boxSizing:"border-box"};
+  const ok=dept&&year&&bio&&picked.length>=2;
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,overflowY:"auto"}}>
+      <div style={{padding:"40px 24px 0"}}>
+        <h2 style={{fontFamily:"Bangers",fontSize:34,color:T.red,margin:"0 0 4px",letterSpacing:1}}>BUILD YOUR VIBE</h2>
+        <p style={{fontFamily:"Nunito",fontSize:13,color:T.muted,margin:"0 0 28px"}}>Your face stays hidden until you're ready 🫥</p>
+        <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:28,padding:16,background:T.surface,borderRadius:16,border:`1px solid ${T.border}`}}>
+          <div style={{position:"relative"}}>
+            <div style={{width:64,height:64,borderRadius:"50%",background:"linear-gradient(135deg,#5a0d1e,#e5173f)",filter:"blur(6px)",border:`2px solid ${T.red}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28}}>🫥</div>
+            <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <span style={{fontSize:10,color:T.red,fontFamily:"Nunito",fontWeight:800,background:T.bg+"cc",padding:"2px 5px",borderRadius:6}}>HIDDEN</span>
+            </div>
+          </div>
+          <div>
+            <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:15,color:T.text,margin:0}}>{user?.name||"You"}</p>
+            <p style={{fontFamily:"Nunito",fontSize:11,color:T.muted,margin:"3px 0 0"}}>Face revealed only after mutual unlock 🔐</p>
+          </div>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          <input style={inp} placeholder="Department (e.g. Computer Science)" value={dept} onChange={e=>setDept(e.target.value)}/>
+          <select style={{...inp,appearance:"none",WebkitAppearance:"none"}} value={year} onChange={e=>setYear(e.target.value)}>
+            <option value="">Select Year</option>
+            {["1st Year","2nd Year","3rd Year","4th Year","PG / Masters"].map(y=><option key={y}>{y}</option>)}
+          </select>
+          <textarea style={{...inp,height:80,resize:"none"}} placeholder="Write a vibe-check bio (no face needed)..." value={bio} onChange={e=>setBio(e.target.value)}/>
+        </div>
+        <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:13,color:T.text,margin:"24px 0 12px"}}>Your Interests <span style={{color:T.muted,fontWeight:400}}>({picked.length}/5)</span></p>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:32}}>
+          {INTERESTS_LIST.map(i=><Pill key={i} label={i} active={picked.includes(i)} onClick={()=>toggle(i)}/>)}
+        </div>
+      </div>
+      <div style={{padding:"0 24px 40px"}}>
+        <button onClick={()=>{if(ok)onDone({dept,year,bio,interests:picked});}} style={{width:"100%",padding:"16px",borderRadius:14,border:"none",background:ok?`linear-gradient(135deg,${T.redDark},${T.red})`:"#333",color:ok?"#fff":"#666",fontFamily:"Bangers",fontSize:22,letterSpacing:1,cursor:ok?"pointer":"not-allowed",boxShadow:ok?`0 4px 20px ${T.redGlow}`:"none"}}>
+          ENTER THE CAMPUS 💘
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DiscoverScreen({me,profiles,onMatch,onViewChat}) {
+  const [swiped,setSwiped]=useState([]);
+  const [action,setAction]=useState(null);
+  const visible=profiles.filter(p=>!swiped.includes(p.id));
+  const p=visible[0];
+
+  const act=(type)=>{
+    setAction(type);
+    setTimeout(()=>{
+      if(type==="like")onMatch(p.id);
+      setSwiped(s=>[...s,p.id]);
+      setAction(null);
+    },400);
+  };
+
+  if(!p) return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100%",background:T.bg,gap:16}}>
+      <span style={{fontSize:48}}>🎯</span>
+      <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:18,color:T.text}}>You've seen everyone!</p>
+      <p style={{fontFamily:"Nunito",fontSize:13,color:T.muted}}>New faces arrive daily ✨</p>
+    </div>
+  );
+
+  const shared=p.interests.filter(i=>me?.interests?.includes(i));
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,padding:"20px 20px 0"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+        <div>
+          <h2 style={{fontFamily:"Bangers",fontSize:28,color:T.text,margin:0,letterSpacing:1}}>DISCOVER</h2>
+          <p style={{fontFamily:"Nunito",fontSize:11,color:T.muted,margin:0}}>{me?.dept||"Campus"} · {visible.length} profiles left</p>
+        </div>
+        <div style={{background:T.redDark+"44",border:`1px solid ${T.red}`,borderRadius:10,padding:"6px 12px"}}>
+          <span style={{fontFamily:"Space Mono",fontSize:11,color:T.red}}>BLURRED MODE</span>
+        </div>
+      </div>
+      <div style={{flex:1,background:T.card,borderRadius:24,overflow:"hidden",border:`1px solid ${T.border}`,transform:action==="like"?"translateX(60px) rotate(6deg) scale(0.95)":action==="skip"?"translateX(-60px) rotate(-6deg) scale(0.95)":"none",opacity:action?0:1,transition:"all 0.35s ease",boxShadow:"0 8px 40px rgba(0,0,0,0.6)",display:"flex",flexDirection:"column"}}>
+        <div style={{height:"42%",background:`linear-gradient(135deg,hsl(${p.avatarHue},40%,12%),hsl(${p.avatarHue+40},50%,18%))`,display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
+          <div style={{filter:"blur(10px)",opacity:0.6,position:"absolute",inset:0,background:`radial-gradient(circle at 50% 60%,hsl(${p.avatarHue},60%,30%),transparent 70%)`}}/>
+          <div style={{width:90,height:90,borderRadius:"50%",background:`linear-gradient(135deg,hsl(${p.avatarHue},70%,25%),hsl(${p.avatarHue+40},80%,40%))`,filter:"blur(9px)",border:`3px solid hsl(${p.avatarHue},60%,40%)`,fontSize:36,display:"flex",alignItems:"center",justifyContent:"center",position:"relative",zIndex:1}}>🫥</div>
+          <div style={{position:"absolute",bottom:12,left:0,right:0,textAlign:"center",zIndex:2}}>
+            <span style={{background:"rgba(0,0,0,0.7)",padding:"4px 12px",borderRadius:20,fontFamily:"Nunito",fontSize:11,color:T.muted,border:`1px solid ${T.border}`}}>🔐 Face hidden until mutual reveal</span>
+          </div>
+          {p.unlocked&&<div style={{position:"absolute",top:12,right:12,background:T.red,borderRadius:99,padding:"4px 10px",fontFamily:"Nunito",fontSize:10,fontWeight:800,color:"#fff"}}>✨ REVEALED</div>}
+        </div>
+        <div style={{flex:1,padding:"18px 20px",overflowY:"auto"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6}}>
+            <div>
+              <h3 style={{fontFamily:"Space Mono",fontSize:16,color:T.red,margin:"0 0 2px",fontWeight:700}}>{p.codename}</h3>
+              <p style={{fontFamily:"Nunito",fontSize:12,color:T.muted,margin:0}}>{p.dept} · {p.year}</p>
+            </div>
+            <StreakBadge n={p.streak}/>
+          </div>
+          <p style={{fontFamily:"Nunito",fontSize:13,color:T.text,margin:"10px 0",lineHeight:1.5}}>{p.bio}</p>
+          <CompatBar value={p.compat}/>
+          {shared.length>0&&(
+            <div style={{marginTop:12,padding:"10px 12px",background:T.redDark+"22",borderRadius:10,border:`1px solid ${T.redDark}`}}>
+              <p style={{fontFamily:"Nunito",fontSize:11,color:T.red,margin:"0 0 6px",fontWeight:800}}>✨ You both like</p>
+              <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+                {shared.map(i=><span key={i} style={{background:T.red+"22",border:`1px solid ${T.red}44`,color:T.red,fontSize:10,padding:"3px 8px",borderRadius:99,fontFamily:"Nunito",fontWeight:700}}>{i}</span>)}
+              </div>
+            </div>
+          )}
+          <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:10}}>
+            {p.interests.filter(i=>!shared.includes(i)).map(i=><span key={i} style={{background:T.surface,border:`1px solid ${T.border}`,color:T.muted,fontSize:10,padding:"3px 8px",borderRadius:99,fontFamily:"Nunito"}}>{i}</span>)}
+          </div>
+        </div>
+      </div>
+      <div style={{display:"flex",justifyContent:"center",alignItems:"center",gap:20,padding:"16px 0 12px"}}>
+        <button onClick={()=>act("skip")} style={{width:56,height:56,borderRadius:"50%",background:T.surface,border:`2px solid ${T.border}`,fontSize:22,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>💨</button>
+        <button onClick={()=>act("like")} style={{width:68,height:68,borderRadius:"50%",background:`linear-gradient(135deg,${T.redDark},${T.red})`,border:"none",fontSize:26,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 24px ${T.redGlow}`}}>💘</button>
+        <button onClick={()=>onViewChat(p.id)} style={{width:56,height:56,borderRadius:"50%",background:T.surface,border:`2px solid ${T.border}`,fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>💬</button>
+      </div>
+    </div>
+  );
+}
+
+function MatchesScreen({profiles,onChat}) {
+  const matches=profiles.filter(p=>p.streak>0||p.unlocked);
+  const [tab,setTab]=useState("matches");
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,padding:"20px 20px 0"}}>
+      <h2 style={{fontFamily:"Bangers",fontSize:28,color:T.text,margin:"0 0 16px",letterSpacing:1}}>CONNECTIONS</h2>
+      <div style={{display:"flex",gap:8,marginBottom:20}}>
+        {["matches","new"].map(t=>(
+          <button key={t} onClick={()=>setTab(t)} style={{padding:"8px 18px",borderRadius:99,border:`1.5px solid ${tab===t?T.red:T.border}`,background:tab===t?T.redDark+"44":"transparent",color:tab===t?T.red:T.muted,fontFamily:"Nunito",fontWeight:800,fontSize:12,cursor:"pointer"}}>
+            {t==="matches"?"Connections":"New Crushes"}
+          </button>
+        ))}
+      </div>
+      {tab==="matches"&&(
+        <div style={{overflowY:"auto",flex:1,display:"flex",flexDirection:"column",gap:12,paddingBottom:16}}>
+          {matches.length===0?(
+            <div style={{textAlign:"center",paddingTop:60}}>
+              <span style={{fontSize:48}}>💞</span>
+              <p style={{fontFamily:"Nunito",color:T.muted,marginTop:12}}>Start swiping to make connections!</p>
+            </div>
+          ):matches.map(p=>(
+            <button key={p.id} onClick={()=>onChat(p.id)} style={{display:"flex",alignItems:"center",gap:14,padding:"14px 16px",background:T.surface,borderRadius:16,border:`1px solid ${T.border}`,width:"100%",textAlign:"left",cursor:"pointer"}}>
+              <Avatar hue={p.avatarHue} size={52} blur={!p.unlocked} unlocked={p.unlocked}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <span style={{fontFamily:"Space Mono",fontSize:13,color:p.unlocked?T.red:T.text,fontWeight:700}}>{p.codename}</span>
+                  <StreakBadge n={p.streak}/>
+                </div>
+                <p style={{fontFamily:"Nunito",fontSize:11,color:T.muted,margin:"3px 0 5px"}}>{p.dept}</p>
+                <CompatBar value={p.compat}/>
+              </div>
+              <span style={{fontSize:18}}>💬</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {tab==="new"&&(
+        <div style={{overflowY:"auto",flex:1,paddingBottom:16}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+            {profiles.filter(p=>!p.unlocked).map(p=>(
+              <div key={p.id} style={{background:T.surface,borderRadius:16,padding:14,border:`1px solid ${T.border}`,textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center"}}>
+                <Avatar hue={p.avatarHue} size={52} blur={true} unlocked={false}/>
+                <p style={{fontFamily:"Space Mono",fontSize:11,color:T.text,margin:"8px 0 2px",fontWeight:700}}>{p.codename}</p>
+                <p style={{fontFamily:"Nunito",fontSize:10,color:T.muted,margin:"0 0 8px"}}>{p.compat}% match</p>
+                <button onClick={()=>onChat(p.id)} style={{width:"100%",padding:"7px",borderRadius:8,border:`1px solid ${T.red}`,background:T.redDark+"22",color:T.red,fontFamily:"Nunito",fontWeight:800,fontSize:11,cursor:"pointer"}}>Say Hi 👋</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChatScreen({profile,onBack,onReveal}) {
+  const [msgs,setMsgs]=useState(MOCK_CHATS[profile?.id]||[]);
+  const [input,setInput]=useState("");
+  const [showIce,setShowIce]=useState(false);
+  const endRef=useRef(null);
+  const revealPct=Math.min(100,(profile?.streak||0)*12+(profile?.unlocked?100:0));
+  const canReveal=revealPct>=60&&!profile?.unlocked;
+
+  const ICEBREAKERS=["What's your go-to comfort song? 🎵","Hot take: pineapple on pizza?","What's your campus hidden talent?","Rate yourself 1-10 on being a morning person","If you could skip one class forever, which one?"];
+  const HINTS=["I'm in your department 👀","We've been in the same seminar 🤫","I've seen you at the library 📚","We follow each other on Instagram 👁️"];
+
+  const send=(text)=>{
+    if(!text.trim())return;
+    const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+    setMsgs(m=>[...m,{from:"me",text,time:t}]);
+    setInput("");setShowIce(false);
+    setTimeout(()=>{
+      const t2=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+      setMsgs(m=>[...m,{from:"them",text:"haha that's such a vibe 😭",time:t2}]);
+    },1200);
+  };
+
+  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[msgs]);
+  if(!profile)return null;
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,padding:"16px 20px",background:T.surface,borderBottom:`1px solid ${T.border}`,flexShrink:0}}>
+        <button onClick={onBack} style={{background:"none",border:"none",color:T.muted,fontSize:22,cursor:"pointer",padding:0,lineHeight:1}}>←</button>
+        <Avatar hue={profile.avatarHue} size={40} blur={!profile.unlocked} unlocked={profile.unlocked}/>
+        <div style={{flex:1}}>
+          <p style={{fontFamily:"Space Mono",fontSize:13,color:T.red,margin:0,fontWeight:700}}>{profile.codename}</p>
+          <p style={{fontFamily:"Nunito",fontSize:10,color:T.muted,margin:0}}>{profile.unlocked?"✨ Identity revealed":"🫥 Anonymous"}</p>
+        </div>
+        <StreakBadge n={profile.streak}/>
+      </div>
+      <div style={{padding:"10px 20px",background:T.card,borderBottom:`1px solid ${T.border}`,flexShrink:0}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}>
+          <span style={{fontFamily:"Nunito",fontSize:10,color:T.muted,fontWeight:700}}>REVEAL PROGRESS</span>
+          <span style={{fontFamily:"Space Mono",fontSize:10,color:T.red}}>{revealPct}%</span>
+        </div>
+        <CompatBar value={revealPct}/>
+        {canReveal&&(
+          <button onClick={()=>onReveal(profile.id)} style={{width:"100%",marginTop:8,padding:"8px",borderRadius:10,border:"none",background:`linear-gradient(135deg,${T.redDark},${T.red})`,color:"#fff",fontFamily:"Bangers",fontSize:15,letterSpacing:1,cursor:"pointer",boxShadow:`0 2px 12px ${T.redGlow}`}}>
+            🔓 REQUEST REVEAL
+          </button>
+        )}
+        {profile.unlocked&&<p style={{fontFamily:"Nunito",fontSize:11,color:T.red,margin:"6px 0 0",textAlign:"center"}}>✨ You've revealed each other!</p>}
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"16px 20px",display:"flex",flexDirection:"column",gap:10}}>
+        {msgs.map((m,i)=>(
+          <div key={i} style={{display:"flex",justifyContent:m.from==="me"?"flex-end":"flex-start"}}>
+            <div style={{maxWidth:"76%",padding:"10px 14px",borderRadius:m.from==="me"?"18px 18px 4px 18px":"18px 18px 18px 4px",background:m.from==="me"?`linear-gradient(135deg,${T.redDark},${T.red})`:T.card,border:`1px solid ${m.from==="me"?T.red:T.border}`}}>
+              <p style={{fontFamily:"Nunito",fontSize:13,color:T.text,margin:"0 0 3px",lineHeight:1.4}}>{m.text}</p>
+              <p style={{fontFamily:"Nunito",fontSize:9,color:m.from==="me"?"rgba(255,255,255,0.6)":T.muted,margin:0,textAlign:"right"}}>{m.time}</p>
+            </div>
+          </div>
+        ))}
+        <div ref={endRef}/>
+      </div>
+      {showIce&&(
+        <div style={{background:T.surface,borderTop:`1px solid ${T.border}`,padding:"12px 16px",flexShrink:0}}>
+          <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:11,color:T.red,margin:"0 0 10px",textTransform:"uppercase",letterSpacing:1}}>Icebreakers</p>
+          <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
+            {ICEBREAKERS.map((t,i)=><button key={i} onClick={()=>send(t)} style={{textAlign:"left",padding:"8px 12px",background:T.card,border:`1px solid ${T.border}`,borderRadius:10,color:T.text,fontFamily:"Nunito",fontSize:12,cursor:"pointer"}}>{t}</button>)}
+          </div>
+          <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:11,color:"#f0a500",margin:"0 0 8px",textTransform:"uppercase",letterSpacing:1}}>Drop a Hint</p>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {HINTS.map((h,i)=><button key={i} onClick={()=>send(h)} style={{padding:"6px 11px",background:"rgba(240,165,0,0.1)",border:"1px solid rgba(240,165,0,0.3)",borderRadius:99,color:"#f0a500",fontFamily:"Nunito",fontSize:11,cursor:"pointer"}}>{h}</button>)}
+          </div>
+        </div>
+      )}
+      <div style={{display:"flex",gap:8,padding:"12px 16px",background:T.surface,borderTop:`1px solid ${T.border}`,flexShrink:0}}>
+        <button onClick={()=>setShowIce(s=>!s)} style={{width:42,height:42,borderRadius:12,background:showIce?T.redDark+"44":T.card,border:`1.5px solid ${showIce?T.red:T.border}`,color:T.muted,fontSize:18,cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>✨</button>
+        <input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send(input)} placeholder="Message..." style={{flex:1,padding:"10px 14px",background:T.card,border:`1.5px solid ${T.border}`,borderRadius:12,color:T.text,fontFamily:"Nunito",fontSize:13,outline:"none"}}/>
+        <button onClick={()=>send(input)} style={{width:42,height:42,borderRadius:12,background:`linear-gradient(135deg,${T.redDark},${T.red})`,border:"none",color:"#fff",fontSize:18,cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>➤</button>
+      </div>
+    </div>
+  );
+}
+
+function ConfessionsScreen() {
+  const [confessions,setConfessions]=useState(CONFESSIONS);
+  const [text,setText]=useState("");
+  const [dept,setDept]=useState("CSE");
+  const [liked,setLiked]=useState([]);
+  const [show,setShow]=useState(false);
+
+  const post=()=>{
+    if(!text.trim())return;
+    setConfessions(c=>[{id:Date.now(),text,dept,time:"Just now",hearts:0},...c]);
+    setText("");setShow(false);
+  };
+  const heart=(id)=>{
+    if(liked.includes(id))return;
+    setLiked(l=>[...l,id]);
+    setConfessions(c=>c.map(x=>x.id===id?{...x,hearts:x.hearts+1}:x));
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,padding:"20px 20px 0"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexShrink:0}}>
+        <div>
+          <h2 style={{fontFamily:"Bangers",fontSize:28,color:T.text,margin:0,letterSpacing:1}}>CONFESSIONS</h2>
+          <p style={{fontFamily:"Nunito",fontSize:11,color:T.muted,margin:0}}>Anonymous walls don't judge 🤫</p>
+        </div>
+        <button onClick={()=>setShow(s=>!s)} style={{padding:"8px 14px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${T.redDark},${T.red})`,color:"#fff",fontFamily:"Nunito",fontWeight:800,fontSize:12,cursor:"pointer"}}>+ Confess</button>
+      </div>
+      {show&&(
+        <div style={{background:T.surface,borderRadius:16,padding:16,marginBottom:16,border:`1px solid ${T.border}`,flexShrink:0}}>
+          <textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Your anonymous confession... 💌" style={{width:"100%",height:80,background:T.card,border:`1px solid ${T.border}`,borderRadius:10,color:T.text,fontFamily:"Nunito",fontSize:13,padding:12,outline:"none",resize:"none",boxSizing:"border-box"}}/>
+          <div style={{display:"flex",gap:8,marginTop:10}}>
+            <select value={dept} onChange={e=>setDept(e.target.value)} style={{flex:1,padding:"9px 12px",background:T.card,border:`1px solid ${T.border}`,borderRadius:10,color:T.muted,fontFamily:"Nunito",fontSize:12,outline:"none"}}>
+              {["CSE","ECE","Arts","MBA","Medical","Music"].map(d=><option key={d}>{d}</option>)}
+            </select>
+            <button onClick={post} style={{padding:"9px 20px",borderRadius:10,border:"none",background:T.red,color:"#fff",fontFamily:"Nunito",fontWeight:800,fontSize:12,cursor:"pointer"}}>Post 🤫</button>
+          </div>
+        </div>
+      )}
+      <div style={{overflowY:"auto",flex:1,display:"flex",flexDirection:"column",gap:12,paddingBottom:16}}>
+        {confessions.map(c=>(
+          <div key={c.id} style={{background:T.surface,borderRadius:16,padding:16,border:`1px solid ${T.border}`}}>
+            <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+              <div style={{width:36,height:36,borderRadius:"50%",background:T.redDark+"44",border:`1.5px solid ${T.redDark}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>🫥</div>
+              <div style={{flex:1}}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
+                  <span style={{fontFamily:"Nunito",fontSize:10,color:T.red,fontWeight:800}}>{c.dept} · Anonymous</span>
+                  <span style={{fontFamily:"Nunito",fontSize:10,color:T.muted}}>{c.time}</span>
+                </div>
+                <p style={{fontFamily:"Nunito",fontSize:13,color:T.text,margin:"0 0 10px",lineHeight:1.5}}>{c.text}</p>
+                <button onClick={()=>heart(c.id)} style={{display:"flex",alignItems:"center",gap:5,background:"none",border:"none",cursor:"pointer",padding:0}}>
+                  <span style={{fontSize:14}}>{liked.includes(c.id)?"❤️":"🤍"}</span>
+                  <span style={{fontFamily:"Nunito",fontSize:11,color:liked.includes(c.id)?T.red:T.muted,fontWeight:700}}>{c.hearts}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProfileScreen({me,onLogout}) {
+  const stats=[{label:"Connections",val:3},{label:"Compat Avg",val:"84%"},{label:"Chat Streak",val:"🔥8"}];
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",background:T.bg,overflowY:"auto"}}>
+      <div style={{padding:"32px 24px 24px",background:`linear-gradient(180deg,${T.redDark}22,transparent)`,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:16,alignItems:"center",marginBottom:20}}>
+          <div style={{position:"relative"}}>
+            <div style={{width:76,height:76,borderRadius:"50%",background:"linear-gradient(135deg,#5a0d1e,#e5173f)",filter:"blur(8px)",border:`3px solid ${T.red}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:30}}>🫥</div>
+            <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <span style={{fontFamily:"Nunito",fontSize:9,color:T.red,fontWeight:800,background:"rgba(0,0,0,0.7)",padding:"2px 6px",borderRadius:8}}>HIDDEN</span>
+            </div>
+          </div>
+          <div>
+            <h2 style={{fontFamily:"Nunito",fontWeight:800,fontSize:20,color:T.text,margin:"0 0 3px"}}>{me?.name||"You"}</h2>
+            <p style={{fontFamily:"Nunito",fontSize:12,color:T.muted,margin:"0 0 4px"}}>{me?.email}</p>
+            <span style={{background:T.redDark+"44",border:`1px solid ${T.redDark}`,color:T.red,fontSize:10,padding:"2px 8px",borderRadius:99,fontFamily:"Nunito",fontWeight:800}}>✓ Campus Verified</span>
+          </div>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+          {stats.map(s=>(
+            <div key={s.label} style={{background:T.card,borderRadius:12,padding:"12px 8px",textAlign:"center",border:`1px solid ${T.border}`}}>
+              <p style={{fontFamily:"Space Mono",fontSize:16,color:T.red,margin:"0 0 3px",fontWeight:700}}>{s.val}</p>
+              <p style={{fontFamily:"Nunito",fontSize:9,color:T.muted,margin:0,textTransform:"uppercase",letterSpacing:0.5}}>{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{padding:"20px 24px",display:"flex",flexDirection:"column",gap:16}}>
+        <div style={{background:T.surface,borderRadius:16,padding:16,border:`1px solid ${T.border}`}}>
+          <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:12,color:T.muted,textTransform:"uppercase",letterSpacing:1,margin:"0 0 12px"}}>Profile Details</p>
+          {[["Department",me?.dept||"Computer Science"],["Year",me?.year||"3rd Year"],["Bio",me?.bio||"Living, laughing, coding ☕"]].map(([k,v])=>(
+            <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:`1px solid ${T.border}`}}>
+              <span style={{fontFamily:"Nunito",fontSize:12,color:T.muted}}>{k}</span>
+              <span style={{fontFamily:"Nunito",fontSize:12,color:T.text,fontWeight:600,textAlign:"right",maxWidth:"60%"}}>{v}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{background:T.surface,borderRadius:16,padding:16,border:`1px solid ${T.border}`}}>
+          <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:12,color:T.muted,textTransform:"uppercase",letterSpacing:1,margin:"0 0 12px"}}>Your Interests</p>
+          <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+            {(me?.interests||["Music","Coding","Anime","Art"]).map(i=><span key={i} style={{background:T.redDark+"33",border:`1px solid ${T.redDark}`,color:T.red,fontSize:11,padding:"4px 12px",borderRadius:99,fontFamily:"Nunito",fontWeight:700}}>{i}</span>)}
+          </div>
+        </div>
+        <div style={{background:T.surface,borderRadius:16,overflow:"hidden",border:`1px solid ${T.border}`}}>
+          {[["🔔","Notifications",""],["🔐","Privacy Settings",""],["🎨","Appearance","Dark Mode"],["❓","Help & Support",""],["🚪","Log Out",""]].map(([icon,label,val])=>(
+            <button key={label} onClick={label==="Log Out"?onLogout:undefined} style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"14px 16px",background:"none",border:"none",borderBottom:`1px solid ${T.border}`,cursor:"pointer",textAlign:"left"}}>
+              <span style={{fontSize:18,width:24,textAlign:"center"}}>{icon}</span>
+              <span style={{flex:1,fontFamily:"Nunito",fontSize:13,color:label==="Log Out"?T.red:T.text,fontWeight:600}}>{label}</span>
+              <span style={{fontFamily:"Nunito",fontSize:11,color:T.muted}}>{val}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const NAV_ITEMS=[
+  {id:"discover",icon:"🔥",label:"Discover"},
+  {id:"matches", icon:"💞",label:"Matches"},
+  {id:"confess", icon:"🤫",label:"Confess"},
+  {id:"profile", icon:"👤",label:"Profile"},
+];
+
+function App() {
+  const [screen,setScreen]=useState("splash");
+  const [tab,setTab]=useState("discover");
+  const [user,setUser]=useState(null);
+  const [profile,setProfile]=useState(null);
+  const [profiles,setProfiles]=useState(MOCK_PROFILES);
+  const [chatId,setChatId]=useState(null);
+  const [notif,setNotif]=useState(null);
+
+  const notify=(msg)=>{setNotif(msg);setTimeout(()=>setNotif(null),3000);};
+
+  const handleMatch=(id)=>{
+    setProfiles(ps=>ps.map(p=>p.id===id?{...p,streak:p.streak+1}:p));
+    const p=profiles.find(x=>x.id===id);
+    if(p)notify(`💘 You liked ${p.codename}!`);
+  };
+  const handleReveal=(id)=>{
+    setProfiles(ps=>ps.map(p=>p.id===id?{...p,unlocked:true,revealed:true}:p));
+    const p=profiles.find(x=>x.id===id);
+    if(p)notify(`✨ Reveal requested to ${p.codename}!`);
+  };
+  const openChat=(id)=>{setChatId(id);setTab("chat");};
+  const closeChat=()=>{setChatId(null);setTab("matches");};
+  const currentProfile=profiles.find(p=>p.id===chatId);
+
+  let content;
+  if(screen==="splash") content=<SplashScreen onDone={()=>setScreen("auth")}/>;
+  else if(screen==="auth") content=<AuthScreen onLogin={(u)=>{setUser(u);setScreen("quiz");}}/>;
+  else if(screen==="quiz") content=<QuizScreen onDone={()=>setScreen("setup")}/>;
+  else if(screen==="setup") content=<ProfileSetupScreen user={user} onDone={(p)=>{setProfile(p);setScreen("main");}}/>;
+  else if(screen==="main"){
+    if(tab==="chat"&&currentProfile) content=<ChatScreen profile={currentProfile} onBack={closeChat} onReveal={handleReveal}/>;
+    else if(tab==="discover") content=<DiscoverScreen me={{...user,...profile}} profiles={profiles} onMatch={handleMatch} onViewChat={openChat}/>;
+    else if(tab==="matches") content=<MatchesScreen profiles={profiles} onChat={openChat}/>;
+    else if(tab==="confess") content=<ConfessionsScreen/>;
+    else if(tab==="profile") content=<ProfileScreen me={{...user,...profile}} onLogout={()=>setScreen("auth")}/>;
+  }
+
+  /* Decide layout: phone-frame on desktop, fullscreen on mobile */
+  const isMobile = window.innerWidth <= 480;
+
+  const outerStyle = isMobile
+    ? {width:"100vw",height:"100vh",background:T.bg,display:"flex",flexDirection:"column"}
+    : {display:"flex",alignItems:"center",justifyContent:"center",minHeight:"100vh",background:"#050505"};
+
+  const frameStyle = isMobile
+    ? {flex:1,display:"flex",flexDirection:"column",overflow:"hidden",position:"relative"}
+    : {width:390,height:844,position:"relative",background:T.bg,borderRadius:44,overflow:"hidden",border:"10px solid #1a1a1a",boxShadow:"0 40px 100px rgba(0,0,0,0.8),0 0 0 1px #2a2a2a",display:"flex",flexDirection:"column"};
+
+  return (
+    <div style={outerStyle}>
+      <div style={frameStyle}>
+        {screen!=="splash"&&(
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 24px 6px",background:T.bg,zIndex:10,flexShrink:0}}>
+            <span style={{fontFamily:"Space Mono",fontSize:11,color:T.muted}}>9:41</span>
+            <div style={{width:90,height:20,background:"#000",borderRadius:99,border:"1.5px solid #222"}}/>
+            <div style={{display:"flex",gap:5,alignItems:"center"}}>
+              <span style={{fontSize:10,color:T.muted}}>●●●</span>
+              <span style={{fontFamily:"Space Mono",fontSize:10,color:T.muted}}>5G</span>
+            </div>
+          </div>
+        )}
+        {notif&&(
+          <div style={{position:"absolute",top:60,left:20,right:20,background:T.red,borderRadius:14,padding:"10px 16px",zIndex:100,animation:"notifIn 0.3s ease"}}>
+            <p style={{fontFamily:"Nunito",fontWeight:800,fontSize:13,color:"#fff",margin:0}}>{notif}</p>
+          </div>
+        )}
+        <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
+          {content}
+        </div>
+        {screen==="main"&&tab!=="chat"&&(
+          <div style={{display:"flex",background:T.surface,borderTop:`1px solid ${T.border}`,paddingBottom:isMobile?20:8,flexShrink:0}}>
+            {NAV_ITEMS.map(n=>(
+              <button key={n.id} onClick={()=>setTab(n.id)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",padding:"10px 4px 4px",background:"none",border:"none",cursor:"pointer",gap:3}}>
+                <span style={{fontSize:22,transition:"transform 0.2s",transform:tab===n.id?"scale(1.15)":"scale(1)"}}>{n.icon}</span>
+                <span style={{fontFamily:"Nunito",fontSize:9,fontWeight:800,color:tab===n.id?T.red:T.muted,textTransform:"uppercase",letterSpacing:0.5}}>{n.label}</span>
+                {tab===n.id&&<div style={{width:4,height:4,borderRadius:"50%",background:T.red}}/>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
